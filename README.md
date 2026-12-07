@@ -49,7 +49,7 @@
 宿主「网络安装」可以直接吃 bundle URL：
 
 ```
-https://raw.githubusercontent.com/[GITHUB_USER]/Breeze-plugin-ehentai-checkin/main/dist/breeze-plugin-ehentai-checkin.bundle.cjs
+https://raw.githubusercontent.com/koosq/Breeze-plugin-ehentai-checkin/main/dist/breeze-plugin-ehentai-checkin.bundle.cjs
 ```
 
 ### 2.3 首次使用
@@ -86,7 +86,7 @@ pnpm run build
 cd /Users/qrviom2/DSH_Code/BreezeTweak/plugin-ehentai
 git init && git add -A && git commit -m "feat: e-hentai 每日签到 0.2.0"
 git branch -M main
-git remote add origin https://github.com/[GITHUB_USER]/Breeze-plugin-ehentai-checkin.git
+git remote add origin https://github.com/koosq/Breeze-plugin-ehentai-checkin.git
 git push -u origin main
 git tag 0.2.0 && git push origin 0.2.0
 # 然后在 GitHub 建 release：tag=0.2.0，上传 dist/breeze-plugin-ehentai-checkin.bundle.cjs

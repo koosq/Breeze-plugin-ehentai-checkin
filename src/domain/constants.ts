@@ -5,9 +5,9 @@ export const PLUGIN_DESCRIPTION = "e-hentai 阅读器 + 每日签到（黎明问
 export const PLUGIN_VERSION = "0.2.0";
 export const PLUGIN_ICON_URL =
   "https://raw.githubusercontent.com/breeze-project-org/Breeze-plugin-ehentai/main/assets/icon.png";
-export const PLUGIN_HOME = "https://github.com/[GITHUB_USER]/Breeze-plugin-ehentai-checkin";
+export const PLUGIN_HOME = "https://github.com/koosq/Breeze-plugin-ehentai-checkin";
 export const PLUGIN_UPDATE_URL =
-  "https://api.github.com/repos/[GITHUB_USER]/Breeze-plugin-ehentai-checkin/releases/latest";
+  "https://api.github.com/repos/koosq/Breeze-plugin-ehentai-checkin/releases/latest";
 export const PLUGIN_CREATOR = {
   name: "",
   describe: "",
