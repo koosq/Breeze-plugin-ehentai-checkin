@@ -334,7 +334,10 @@ const DEFAULT_EH_COOKIE_PAIRS = ["nw=1", "datatags=1"] as const;
  * 始终带上 JHenTai 的默认 cookie；用户填的论坛 cookie（`ipb_member_id` /
  * `ipb_pass_hash` / `igneous`）叠加在后面。同名项以用户值为准。
  */
-export function buildRequestHeaders(settings: PluginSettings): Record<string, string> {
+export function buildRequestHeaders(
+  settings: PluginSettings,
+  options?: { dropSk?: boolean },
+): Record<string, string> {
   const cookie = sanitizeForumCookie(settings.forumCookie);
   const pairs = new Map<string, string>();
   for (const pair of DEFAULT_EH_COOKIE_PAIRS) {
@@ -347,6 +350,9 @@ export function buildRequestHeaders(settings: PluginSettings): Record<string, st
       continue;
     }
     pairs.set(parsed.name, parsed.value);
+  }
+  if (options?.dropSk) {
+    pairs.delete("sk");
   }
   const merged = Array.from(pairs.entries())
     .map(([name, value]) => `${name}=${value}`)
@@ -376,8 +382,9 @@ export function hasAuthCookie(settings: PluginSettings): boolean {
 
 export function buildRequestConfig(
   settings: PluginSettings,
+  options?: { dropSk?: boolean },
 ): { headers: Record<string, string> } | undefined {
-  const headers = buildRequestHeaders(settings);
+  const headers = buildRequestHeaders(settings, options);
   if (!Object.keys(headers).length) {
     return undefined;
   }

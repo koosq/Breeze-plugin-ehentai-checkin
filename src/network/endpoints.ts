@@ -109,3 +109,36 @@ export function buildImagePageEndpoint(imagePageUrl: string, reloadKey?: string)
 export function buildNewsEndpoint(site: SiteSetting): string {
   return ensureAllowedHostUrl(new URL(CHECKIN_NEWS_PATH, resolveSiteBase(site)).toString());
 }
+
+export type NewsCandidate = {
+  url: string;
+  /** 这次请求实际打到的站点 */
+  site: SiteSetting;
+  /** 跨站回落时剔掉 sk（sk 与站点绑定，带过去会被当成别的会话） */
+  dropSk: boolean;
+};
+
+/**
+ * 签到页候选列表，按优先级排列。
+ *
+ * 站点事实（2026-12 实测，未带 cookie）：
+ * - `https://e-hentai.org/news.php` → 200，带 `#eventpane`（黎明问候）的页面只在表站；
+ * - `https://exhentai.org/news.php` → 404，里站没有这个路径（`/` 也只会 302 到 forums remoteapi）。
+ *
+ * 两个站共用同一套 `ipb_member_id` / `ipb_pass_hash`，所以里站账号也能在表站签到；
+ * 里站设置下先打里站，404 再回落到表站，并剔掉 sk。
+ */
+export function buildNewsCandidates(site: SiteSetting): NewsCandidate[] {
+  const tableUrl = ensureAllowedHostUrl(new URL(CHECKIN_NEWS_PATH, EH_BASE_URL).toString());
+  if (site !== "EX") {
+    return [{ url: tableUrl, site: "EH", dropSk: false }];
+  }
+  return [
+    {
+      url: ensureAllowedHostUrl(new URL(CHECKIN_NEWS_PATH, EX_BASE_URL).toString()),
+      site: "EX",
+      dropSk: false,
+    },
+    { url: tableUrl, site: "EH", dropSk: true },
+  ];
+}

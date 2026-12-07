@@ -112,27 +112,41 @@ export function resolveRedirectTarget(location: unknown, currentUrl: string): st
   return parsed.toString();
 }
 
+/** 只有这些状态码值得重试；404/403 之类再试一百次也是一样的结果。 */
+const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+function isRetryableFailure(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) {
+    return true;
+  }
+  const status = error.response?.status;
+  if (status === undefined || status === null) {
+    // 没有响应：DNS、超时、连接被断，可以再试
+    return true;
+  }
+  return RETRYABLE_STATUS.has(Number(status));
+}
+
 async function withRetry<T>(executor: () => Promise<T>): Promise<T> {
   let lastError: unknown;
+  let attempts = 0;
   for (let attempt = 0; attempt <= MAX_RETRY_ATTEMPTS; attempt += 1) {
+    attempts += 1;
     try {
       return await executor();
     } catch (error) {
       lastError = error;
-      if (attempt >= MAX_RETRY_ATTEMPTS) {
+      if (attempt >= MAX_RETRY_ATTEMPTS || !isRetryableFailure(error)) {
         break;
       }
     }
   }
   const details = {
-    attempts: MAX_RETRY_ATTEMPTS + 1,
+    attempts,
     ...readAxiosErrorDetails(lastError),
   };
-  throw networkError(
-    formatNetworkFailureMessage("Request failed after retries", details),
-    details,
-    true,
-  );
+  const prefix = attempts > 1 ? "Request failed after retries" : "Request failed";
+  throw networkError(formatNetworkFailureMessage(prefix, details), details, true);
 }
 
 export async function mapWithConcurrency<T, R>(

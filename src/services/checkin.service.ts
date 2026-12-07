@@ -24,7 +24,7 @@ import {
   type CheckinStatus,
 } from "../domain/checkin";
 import { httpClient } from "../network/client";
-import { buildNewsEndpoint } from "../network/endpoints";
+import { buildNewsCandidates } from "../network/endpoints";
 import { parseGreeting } from "../parsers/greeting.parser";
 import {
   buildRequestConfig,
@@ -133,10 +133,20 @@ export function nowInCheckinTimezone(): { date: string; time: string; hour: numb
   }
 }
 
+/** pluginConfig 在宿主没注入 bridge 时会同步抛错，`.catch()` 接不住，只能包 try。 */
+async function loadPref(key: string): Promise<string> {
+  try {
+    const raw = await pluginConfig.load(key, "");
+    return typeof raw === "string" ? raw : raw == null ? "" : String(raw);
+  } catch {
+    return "";
+  }
+}
+
 export async function readCheckinPrefs(): Promise<{ enabled: boolean; hour: number }> {
   const [rawEnabled, rawHour] = await Promise.all([
-    pluginConfig.load(CHECKIN_ENABLED_CONFIG_KEY, "").catch(() => ""),
-    pluginConfig.load(CHECKIN_HOUR_CONFIG_KEY, "").catch(() => ""),
+    loadPref(CHECKIN_ENABLED_CONFIG_KEY),
+    loadPref(CHECKIN_HOUR_CONFIG_KEY),
   ]);
   return {
     enabled: decodeBool(rawEnabled, true),
@@ -148,11 +158,15 @@ export async function saveCheckinPrefs(patch: {
   enabled?: boolean;
   hour?: number;
 }): Promise<void> {
-  if (patch.enabled !== undefined) {
-    await pluginConfig.save(CHECKIN_ENABLED_CONFIG_KEY, patch.enabled ? "true" : "false");
-  }
-  if (patch.hour !== undefined) {
-    await pluginConfig.save(CHECKIN_HOUR_CONFIG_KEY, String(patch.hour));
+  try {
+    if (patch.enabled !== undefined) {
+      await pluginConfig.save(CHECKIN_ENABLED_CONFIG_KEY, patch.enabled ? "true" : "false");
+    }
+    if (patch.hour !== undefined) {
+      await pluginConfig.save(CHECKIN_HOUR_CONFIG_KEY, String(patch.hour));
+    }
+  } catch {
+    // 宿主没注入 bridge 时静默失败：设置页下次打开会重新读默认值
   }
 }
 
@@ -263,22 +277,41 @@ export async function runCheckin(options: {
     );
   }
 
-  const url = buildNewsEndpoint(site);
+  // 里站没有 news.php（实测 404），所以候选里带一条表站兜底：同账号、同 ipb_* 登录态。
+  const candidates = buildNewsCandidates(site);
   let html = "";
-  try {
-    html = await httpClient.getText(url, buildRequestConfig(settings));
-  } catch (error) {
-    const detail = String((error as Error | undefined)?.message ?? error ?? "").trim();
+  let usedSite: "EH" | "EX" = site;
+  const failures: string[] = [];
+  let fellBack = false;
+  for (let index = 0; index < candidates.length; index += 1) {
+    const candidate = candidates[index];
+    try {
+      html = await httpClient.getText(
+        candidate.url,
+        buildRequestConfig(settings, { dropSk: candidate.dropSk }),
+      );
+      usedSite = candidate.site === "EX" ? "EX" : "EH";
+      fellBack = index > 0;
+      break;
+    } catch (error) {
+      const detail = String((error as Error | undefined)?.message ?? error ?? "").trim();
+      failures.push(`${candidate.url} → ${detail}`);
+    }
+  }
+
+  if (!html) {
     return persistResult(
       buildResult({
         status: "failed",
         message: "签到请求失败",
         trigger,
         site,
-        detail,
+        detail: failures.join(" ‖ ").slice(0, 400),
       }),
     );
   }
+
+  const fallbackNote = fellBack ? "（里站无 news.php，已在表站完成）" : "";
 
   const greeting = parseGreeting(html);
   if (greeting.found) {
@@ -286,9 +319,9 @@ export async function runCheckin(options: {
     return persistResult(
       buildResult({
         status: "success",
-        message: gainText ? `签到成功：${gainText}` : "签到成功",
+        message: `${gainText ? `签到成功：${gainText}` : "签到成功"}${fallbackNote}`,
         trigger,
-        site,
+        site: usedSite,
         gains: greeting.gains,
         detail: greeting.text.slice(0, 200),
       }),
@@ -303,7 +336,7 @@ export async function runCheckin(options: {
         status: "failed",
         message: "站点返回 IP 封禁页面",
         trigger,
-        site,
+        site: usedSite,
         detail: plain.slice(0, 200),
       }),
     );
@@ -314,7 +347,7 @@ export async function runCheckin(options: {
         status: "failed",
         message: "被站点风控拦截（验证码 / Cloudflare）",
         trigger,
-        site,
+        site: usedSite,
         detail: "稍后再试；表站被拦时可在插件设置里切换站点",
       }),
     );
@@ -331,7 +364,7 @@ export async function runCheckin(options: {
         status: "unauthorized",
         message: "登录态失效",
         trigger,
-        site,
+        site: usedSite,
         detail: "请重新登录 E-Hentai 账号",
       }),
     );
@@ -340,9 +373,9 @@ export async function runCheckin(options: {
   return persistResult(
     buildResult({
       status: "already",
-      message: "今日已签到（无新奖励）",
+      message: `今日已签到（无新奖励）${fallbackNote}`,
       trigger,
-      site,
+      site: usedSite,
       detail: "黎明问候每天只发一次，明天 8 点后会自动再试",
     }),
   );

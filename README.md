@@ -13,7 +13,7 @@
 | 触发时机 | 插件 `init()` **以及** 任意入口（`getInfo` / `getSettingsBundle` / `getPluginHomePagesBundle` / `getFunctionPage` / `searchComic` / `getComicDetail`）都会顺带触发一次判定；因为宿主只在「插件同步有 diff 或安装/更新后」才调 `init()`，冷启动未必走到，挂到入口上才能保证当天第一次用到插件时补签。进程内只触发一次（`kickAutoCheckin`），网络请求每天最多一次 |
 | 时间门控 | 北京时间（`Asia/Shanghai`）当天 ≥ 设定小时（默认 8 点）才执行 |
 | 去重 | 同一天已成功 → 当天不再请求；同一天失败 → 允许下次启动重试 |
-| 请求 | `GET https://e-hentai.org/news.php` 或 `https://exhentai.org/news.php`，带账号 cookie |
+| 请求 | `GET https://e-hentai.org/news.php`，带账号 cookie。**里站没有这个页面**（`exhentai.org/news.php` 实测 404），所以站点设成 EX 时先打里站，404 立刻回落到表站（同账号，跨站时剔掉 `sk`） |
 | 成功判定 | 页面出现 `#eventpane` 且含 `dawn of a new day` → 解析 `You gain N EXP, N Credits / GP / Hath` |
 | 已领取 | 页面无 `#eventpane`（当天已领）→ `already`，不报错 |
 | 未登录 | 无 `ipb_member_id` / `ipb_pass_hash`，或页面跳到 `bounce_login.php` → `unauthorized` |
@@ -57,6 +57,7 @@ https://raw.githubusercontent.com/koosq/Breeze-plugin-ehentai-checkin/main/dist/
 装完进插件设置登录账号（任一方式）：
 
 - 「前往网页登录」走论坛登录后回填 cookie；
+- 4xx 不重试（404/403 再试也一样），只有超时/连接错误/408/429/5xx 才会重试最多 2 次。
 - 或旧版宿主在设置里手填 `ipb_member_id` / `ipb_pass_hash`（里站再加 `igneous`）。
 
 登录后打开一次插件，首页会多出「签到」入口，可先手动点一次确认链路。

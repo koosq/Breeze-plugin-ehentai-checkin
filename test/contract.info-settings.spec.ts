@@ -6,13 +6,14 @@ describe("info and settings contract", () => {
   test("test_getInfo_returns_plugin_metadata", async () => {
     const info = await getInfo();
     expect(info).toMatchObject({
-      name: "e-hentai",
+      name: "e-hentai-checkin",
       uuid: PLUGIN_UUID,
     });
     expect(info.function.map((item) => item.id)).toEqual([
       "latest",
       "popular",
       "ranking",
+      "checkin",
       "cloudFavorite",
     ]);
   });
