@@ -15,10 +15,11 @@ curl -s -o /dev/null -w "%{http_code}\n" -X PATCH "$API" \
   -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
   -d "{\"has_issues\":true,\"has_wiki\":false}" || true
 
-echo "== 2/4 推送 main + tag"
+echo "== 2/4 推送 main + tag（token 不落进 .git/config）"
+git push "https://x-access-token:$GH_TOKEN@github.com/$GH_USER/$REPO.git" main:refs/heads/main --force
+git push "https://x-access-token:$GH_TOKEN@github.com/$GH_USER/$REPO.git" --tags --force
 git remote remove origin 2>/dev/null || true
-git remote add origin "https://$GH_USER:$GH_TOKEN@github.com/$GH_USER/$REPO.git"
-git push -u origin main --tags --force
+git remote add origin "https://github.com/$GH_USER/$REPO.git"
 
 echo "== 3/4 创建 release（tag=0.2.0）"
 REL_ID=$(curl -s -X POST "$API/releases" \
