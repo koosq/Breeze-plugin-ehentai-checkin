@@ -1,0 +1,46 @@
+{
+  "name": "breeze-plugin-ehentai-checkin",
+  "version": "0.2.0",
+  "type": "module",
+  "packageManager": "pnpm@12.14.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/breeze-project-org/Breeze-plugin-ehentai.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint .",
+    "lint:fix": "oxlint --fix .",
+    "format": "oxfmt src test tests build *.ts *.js",
+    "format:check": "oxfmt --check src test tests build *.ts *.js",
+    "build": "pnpm typecheck && node --import tsx build/generate-version.ts && node --import tsx build/generate-manifest.ts && cross-env NODE_OPTIONS=\"--import tsx\" rspack build && node --import tsx build/generate-brotli.ts",
+    "prepublishOnly": "pnpm build",
+    "test": "rstest --passWithNoTests",
+    "test:smoke": "rstest test/integration.smoke.spec.ts",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "dev": "pnpm dev:serve",
+    "dev:serve": "tsx dev-server.ts",
+    "dev:server": "tsx dev-server.ts"
+  },
+  "dependencies": {
+    "axios": "^1.18.0",
+    "breeze-plugin-kit": "^0.21.0"
+  },
+  "devDependencies": {
+    "@rspack/cli": "^2.1.8",
+    "@rspack/core": "^2.1.8",
+    "@rstest/core": "0.10.6",
+    "@types/node": "^26.1.2",
+    "cheerio": "^1.2.0",
+    "cross-env": "^10.1.0",
+    "oxc-parser": "^0.143.0",
+    "oxfmt": "^0.55.0",
+    "oxlint": "^1.70.0",
+    "tsx": "^4.23.8",
+    "typescript": "^7.0.2"
+  },
+  "description": "e-hentai 阅读器 + 每日签到（黎明问候）"
+}

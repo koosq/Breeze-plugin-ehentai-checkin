@@ -1,0 +1,8 @@
+minimumReleaseAge: 0
+
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - breeze-plugin-kit
+onlyBuiltDependencies:
+  - esbuild
