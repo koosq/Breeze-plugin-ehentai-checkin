@@ -26,12 +26,20 @@ import {
 import { httpClient } from "../network/client";
 import { buildNewsCandidates } from "../network/endpoints";
 import { parseGreeting } from "../parsers/greeting.parser";
+import { classifyNewsPage, looksLoginBounced } from "./page-verdict";
 import {
   buildRequestConfig,
   hasAuthCookie,
   readSettings,
   sanitizeForumCookie,
 } from "./settings.service";
+
+/**
+ * 登录态复核用的入口：`news.php` 匿名访问也会 200（只是没有问候），
+ * 而 `home.php` 未登录必 302 到 `bounce_login.php?b=d&bt=1-1`（实测 1,307 B 的论坛登录页），
+ * 用它区分「今天领过了」和「cookie 掉了」。
+ */
+const LOGIN_PROBE_URL = "https://e-hentai.org/home.php";
 
 /** 同一次 QuickJS 实例内，同一天只自动尝试一次，避免反复请求站点。 */
 let autoAttemptDate = "";
@@ -255,6 +263,25 @@ async function showToast(message: string, level: "info" | "success" | "warning" 
   }
 }
 
+/**
+ * 复核登录态：返回 false 表示 cookie 已经失效。
+ * 复核自身出错时返回 true —— 网络抖动不该被当成「掉登录」。
+ */
+async function probeLoginState(
+  settings: Awaited<ReturnType<typeof readSettings>>,
+  dropSk: boolean,
+): Promise<boolean> {
+  try {
+    const html = await httpClient.getText(
+      LOGIN_PROBE_URL,
+      buildRequestConfig(settings, { dropSk }),
+    );
+    return !looksLoginBounced(html);
+  } catch {
+    return true;
+  }
+}
+
 /** 真正发请求并判定结果。 */
 export async function runCheckin(options: {
   trigger: "auto" | "manual";
@@ -283,6 +310,8 @@ export async function runCheckin(options: {
   let usedSite: "EH" | "EX" = site;
   const failures: string[] = [];
   let fellBack = false;
+  /** 命中的候选是否剔了 sk：复核登录态时沿用同一套 cookie 处理。 */
+  let usedDropSk = false;
   for (let index = 0; index < candidates.length; index += 1) {
     const candidate = candidates[index];
     try {
@@ -292,6 +321,7 @@ export async function runCheckin(options: {
       );
       usedSite = candidate.site === "EX" ? "EX" : "EH";
       fellBack = index > 0;
+      usedDropSk = candidate.dropSk;
       break;
     } catch (error) {
       const detail = String((error as Error | undefined)?.message ?? error ?? "").trim();
@@ -328,9 +358,13 @@ export async function runCheckin(options: {
     );
   }
 
-  // 没有 eventpane：要么今天已经领过，要么被拦截（IP banned / 需要验证码）。
+  // 没有 eventpane：先按**结构**判定页面语义。
+  // 注意：站点公告正文里就有 `reCAPTCHA` / `Turnstile` 字样，
+  // 所以这里不看正文用词，只看「有没有站点导航栏 + 有没有挑战页结构」。
+  const verdict = classifyNewsPage(html);
   const plain = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  if (/IP\s*Banned|temporarily banned/i.test(plain)) {
+
+  if (verdict === "banned") {
     return persistResult(
       buildResult({
         status: "failed",
@@ -341,7 +375,20 @@ export async function runCheckin(options: {
       }),
     );
   }
-  if (/Your IP address has been temporarily banned|Cloudflare|captcha|Just a moment/i.test(plain)) {
+
+  if (verdict === "login-required") {
+    return persistResult(
+      buildResult({
+        status: "unauthorized",
+        message: "登录态失效",
+        trigger,
+        site: usedSite,
+        detail: "请重新登录 E-Hentai 账号",
+      }),
+    );
+  }
+
+  if (verdict === "challenged") {
     return persistResult(
       buildResult({
         status: "failed",
@@ -352,20 +399,19 @@ export async function runCheckin(options: {
       }),
     );
   }
-  // 登录态失效判定：EH 会把未登录请求跳到 bounce_login.php；
-  // 有些入口（news.php 被拦）只返回一个 act=Login 链接，此时若页面里连
-  // eventpane / gdd / gd5 / news 容器都没有，同样按未登录处理。
-  const looksBounced =
-    /bounce_login\.php|You are not logged in|Not logged in/i.test(plain) ||
-    (/act=Login/i.test(html) && !/id=["'](?:eventpane|gdd|gd5|news)["']/i.test(html));
-  if (looksBounced) {
+
+  // verdict === "quiet"：页面正常但没有问候，多半是今天已经领过。
+  // `news.php` 匿名也能 200，所以再打一次 `home.php` 复核登录态，
+  // 避免把「cookie 掉了」误判成「已签到」。
+  const loggedIn = await probeLoginState(settings, usedDropSk);
+  if (!loggedIn) {
     return persistResult(
       buildResult({
         status: "unauthorized",
         message: "登录态失效",
         trigger,
         site: usedSite,
-        detail: "请重新登录 E-Hentai 账号",
+        detail: "home.php 被跳到登录页：请重新登录 E-Hentai 账号",
       }),
     );
   }

@@ -2,7 +2,7 @@ export const PLUGIN_SOURCE = "ehentai";
 export const PLUGIN_UUID = "fd831d0e-45e9-47eb-ba11-764fc6abfe6f";
 export const PLUGIN_NAME = "e-hentai-checkin";
 export const PLUGIN_DESCRIPTION = "e-hentai 阅读器 + 每日签到（黎明问候）";
-export const PLUGIN_VERSION = "0.2.1";
+export const PLUGIN_VERSION = "0.2.2";
 export const PLUGIN_ICON_URL =
   "https://raw.githubusercontent.com/breeze-project-org/Breeze-plugin-ehentai/main/assets/icon.png";
 export const PLUGIN_HOME = "https://github.com/koosq/Breeze-plugin-ehentai-checkin";
