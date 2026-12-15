@@ -3,8 +3,8 @@
 在官方 `Breeze-plugin-ehentai` 源码基础上改造的 e-hentai / exhentai 阅读器插件，新增**每日签到（Dawn Greeting 黎明问候）**。
 
 - uuid：`fd831d0e-45e9-47eb-ba11-764fc6abfe6f`（与官方 `dba2a6cf-…` 不同，可与官方插件共存，不会互相覆盖）
-- 版本：`0.2.0`，包名 `breeze-plugin-ehentai-checkin`
-- bundle：`breeze-plugin-ehentai-checkin.bundle.cjs`（约 3.9 MiB，含标签翻译数据集）
+- 版本：`0.2.3`，包名 `breeze-plugin-ehentai-checkin`
+- bundle：`breeze-plugin-ehentai-checkin.bundle.cjs`（约 4.1 MB，含标签翻译数据集）
 
 ## 1. 每日签到的行为
 
@@ -37,7 +37,7 @@
 
 1. 把 `breeze-plugin-ehentai-checkin.bundle.cjs` 传到 iPhone（AirDrop / 文件 App / 局域网）。
 2. Breeze → 底部「插件」→ 安装插件 → **网络安装**里填入占位符也行，但本地更简单：
-   先在插件列表里装一次任意 e-hentai 插件形成条目（或先走网络安装 0.2.0 的 URL），
+   先在插件列表里装一次任意 e-hentai 插件形成条目（或先走网络安装），
    再进入该插件详情 → 底部「插件管理」→ **更新** → **从本地安装** → 选中 `.cjs` 文件。
 3. 宿主会先 `getInfo()` 校验 uuid，一致才安装。装完杀掉 Breeze 重开。
 
@@ -46,10 +46,10 @@
 
 ### 2.2 从网络安装（自家 GitHub）
 
-宿主「网络安装」可以直接吃 bundle URL：
+宿主「网络安装」可以直接吃 GitHub Release 的 bundle URL：
 
 ```
-https://raw.githubusercontent.com/koosq/Breeze-plugin-ehentai-checkin/main/dist/breeze-plugin-ehentai-checkin.bundle.cjs
+https://github.com/koosq/Breeze-plugin-ehentai-checkin/releases/latest/download/breeze-plugin-ehentai-checkin.bundle.cjs
 ```
 
 ### 2.3 首次使用
@@ -62,36 +62,31 @@ https://raw.githubusercontent.com/koosq/Breeze-plugin-ehentai-checkin/main/dist/
 
 登录后打开一次插件，首页会多出「签到」入口，可先手动点一次确认链路。
 
-## 3. 发版（让「同步 / 检查更新」生效）
+## 3. 发版（GitHub Releases）
 
-清单文件 `manifest.json` 由 `pnpm run build` 生成，推仓库根目录即可被插件列表收录。硬性规则（见 Breeze 文档 `docs/docs/guide/debug-and-release.md`）：
+插件只通过 GitHub Releases 分发和检查更新，不发布到 npm。`manifest.json` 由
+`pnpm run build` 从 `getInfo()` 生成并提交到仓库根目录，其中不含 `npmName`，
+`updateUrl` 指向 `https://api.github.com/repos/koosq/Breeze-plugin-ehentai-checkin/releases/latest`。
 
-1. 先改 `src/domain/constants.ts` 的 `PLUGIN_VERSION`（构建会同步进 `package.json`）；
-2. `pnpm run build`；
-3. GitHub Release 的 **tag 必须与 `version` 完全一致**（这里 `0.2.0`）；
-4. Release 资产上传 `dist/breeze-plugin-ehentai-checkin.bundle.cjs`；
-5. `getInfo().updateUrl` 指向 `https://api.github.com/repos/<owner>/<repo>/releases/latest`；
-6. `npmName` 与 `package.json` 的 `name` 一致（本仓库已改为 `breeze-plugin-ehentai-checkin`）。
+1. 打开仓库的 **Actions → Manual Release → Run workflow**，选择 `main`。
+2. 工作流运行 `pnpm test` 和 `pnpm run build`，确认版本号一致、bundle 存在，并检查
+   `dist/breeze-plugin-ehentai-checkin.bundle.cjs`、同名 `.br` 与 `manifest.json` 三个资产。
+3. **全部通过后**才提交并推送版本号递增，再创建与版本号完全相同的 tag（例如 `0.2.4`，无 `v` 前缀）
+   和 Release，上传上述三个资产。
+4. 工作流只支持手工触发，不再按周自动发版。
 
-把占位符换掉：
+本地复现构建与测试：
 
 ```bash
 cd BreezeTweak/plugin-ehentai
-sed -i '' 's/\[GITHUB_USER\]/你的GitHub用户名/g' src/domain/constants.ts
+pnpm test
 pnpm run build
+node -p "require('./manifest.json').version"   # 必须与 package.json、constants.ts 一致
+ls -l dist/breeze-plugin-ehentai-checkin.bundle.cjs dist/breeze-plugin-ehentai-checkin.bundle.cjs.br manifest.json
 ```
 
-推到自己的仓库：
-
-```bash
-cd /Users/qrviom2/DSH_Code/BreezeTweak/plugin-ehentai
-git init && git add -A && git commit -m "feat: e-hentai 每日签到 0.2.0"
-git branch -M main
-git remote add origin https://github.com/koosq/Breeze-plugin-ehentai-checkin.git
-git push -u origin main
-git tag 0.2.0 && git push origin 0.2.0
-# 然后在 GitHub 建 release：tag=0.2.0，上传 dist/breeze-plugin-ehentai-checkin.bundle.cjs
-```
+需要发新版本时直接手工触发工作流；`build/prepare-release.js` 会把
+`src/domain/constants.ts` 的当前版本加一，并同步 `package.json`、`manifest.json` 与 Release tag。
 
 ## 4. 开发
 

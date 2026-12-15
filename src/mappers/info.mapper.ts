@@ -54,7 +54,6 @@ export function mapInfo(): InfoContract {
     version: PLUGIN_VERSION,
     home: PLUGIN_HOME,
     updateUrl: PLUGIN_UPDATE_URL,
-    npmName: "breeze-plugin-ehentai-checkin",
     haveHome: true,
     haveCloudFavorite: true,
     function: [

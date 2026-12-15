@@ -32,7 +32,7 @@ const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
 packageJson.version = pluginVersion;
 fs.writeFileSync(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`, "utf8");
 
-const releaseTag = `v${pluginVersion}`;
+const releaseTag = pluginVersion;
 const outputFile = process.env.GITHUB_OUTPUT;
 
 if (outputFile) {

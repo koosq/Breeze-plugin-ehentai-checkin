@@ -1,38 +1,20 @@
-# 0.2.0 — 每日签到（黎明问候）
+# Breeze-plugin-ehentai-checkin 0.2.3
 
-## 新增
+## 签到修复
 
-- **每日签到**：北京时间 8:00 之后第一次用到本插件，自动带登录 cookie 请求 `news.php`
-  （里站为 `exhentai.org/news.php`），解析服务端下发的 `#eventpane` 奖励块。
-- **插件首页「签到」**：今日状态、最近 14 条历史、立即签到按钮。
-- **插件设置「每日签到」分区**：开关 + 起始小时（0–23，默认 08:00）。
-- **能力按钮「立即签到」**：设置页可直接触发一次。
-- **toast 反馈**：签到成功 / 已签到 / 登录态失效 / 被风控，各自一条；未登录每天只提示一次。
+- 页面判定改为结构识别，避免把公告正文中的 `captcha` 误判为真人验证；
+- 里站没有 `news.php` 时自动回落到表站，4xx 响应不再无意义重试。
 
-## 触发与去重
+## 发布流程
 
-- 宿主只在「插件同步有 diff」或安装/更新后调 `init()`，冷启动未必走到，因此判定同时挂在
-  `init`、`getInfo`、`getSettingsBundle`、`getPluginHomePagesBundle`、`getFunctionPage`、
-  `searchComic`、`getComicDetail`：进程内只放行一次，且当天已成功即不再请求。
-- 失败 / 未登录不锁定，当天登录后还能补一次。
-
-## 判定
-
-| 页面现象 | 结果 |
-| --- | --- |
-| `#eventpane` + `dawn of a new day` | `success`（解析 `You gain N EXP, N Credits / GP / Hath`） |
-| 无 `#eventpane` | `already`（今天已领过） |
-| `IP Banned` / captcha / Cloudflare | `failed` |
-| `bounce_login.php`，或只有 `act=Login` 且无 `eventpane/gdd/gd5/news` 容器 | `unauthorized` |
-
-## 兼容
-
-- uuid `fd831d0e-45e9-47eb-ba11-764fc6abfe6f`，与官方 `Breeze-plugin-ehentai`（`dba2a6cf-…`）不同，
-  两个插件可同时安装，互不覆盖。
-- 阅读器功能与官方同源（最新 / 热门 / 排行榜 / 收藏 / 搜索 / 详情 / 阅读 / 评论 / 登录）。
+- `pnpm run build` 生成 `breeze-plugin-ehentai-checkin.bundle.cjs`、对应 `.br` 与 `manifest.json`；
+- Manual Release 仅在手工触发时运行：先测试、构建、校验版本和三个产物，再提交版本递增并发布 Release；
+- Release tag 与插件版本完全一致（例如 `0.2.3`），插件更新只走 GitHub Releases；
+- 移除 npm 发布与旧的手工发布脚本，避免 GitHub 与 npm 两套版本源不一致。
 
 ## 安装
 
-- 网络安装（bundle URL）：
-  `https://github.com/<owner>/Breeze-plugin-ehentai-checkin/releases/download/0.2.0/breeze-plugin-ehentai-checkin.bundle.cjs`
-- 本地安装：下载上面的 `.cjs` → 插件条目 → 插件管理 → 更新 → 从本地安装。
+- 网络安装：在 Breeze 插件中填入 GitHub Release 的 `.bundle.cjs` 下载地址；
+- 本地安装：下载 Release 的 `breeze-plugin-ehentai-checkin.bundle.cjs`，在插件详情 → 插件管理 → 更新 → 从本地安装。
+
+插件 uuid 为 `fd831d0e-45e9-47eb-ba11-764fc6abfe6f`，可与官方 e-hentai 插件共存。

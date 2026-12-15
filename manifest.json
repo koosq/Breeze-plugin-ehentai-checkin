@@ -6,7 +6,6 @@
   "version": "0.2.3",
   "home": "https://github.com/koosq/Breeze-plugin-ehentai-checkin",
   "updateUrl": "https://api.github.com/repos/koosq/Breeze-plugin-ehentai-checkin/releases/latest",
-  "npmName": "breeze-plugin-ehentai-checkin",
   "haveHome": true,
   "haveCloudFavorite": true,
   "function": [

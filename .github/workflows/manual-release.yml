@@ -2,18 +2,16 @@ name: Manual Release
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 3 * * 1"
 
 permissions:
   contents: write
-  id-token: write
 
 jobs:
   release:
     runs-on: ubuntu-latest
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PLUGIN_BUNDLE: breeze-plugin-ehentai-checkin.bundle.cjs
 
     steps:
       - name: Checkout
@@ -25,7 +23,6 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
       - name: Setup pnpm
@@ -39,38 +36,59 @@ jobs:
         run: node build/prepare-release.js
 
       - name: Install dependencies
-        run: pnpm i
+        run: pnpm i --frozen-lockfile
+
+      - name: Test
+        run: pnpm test
 
       - name: Build
         run: pnpm run build
 
-      - name: Commit version update
+      - name: Verify release artifacts before committing
         run: |
-          if git diff --quiet -- manifest.json src/domain/constants.ts package.json; then
-            echo "No version change to commit."
-            exit 0
-          fi
+          set -euo pipefail
+          test -s "dist/${PLUGIN_BUNDLE}"
+          test -s "dist/${PLUGIN_BUNDLE}.br"
+          test -s manifest.json
+          PLUGIN_VERSION="${{ steps.version.outputs.plugin_version }}" node - <<'NODE'
+          const fs = require("node:fs");
+          const assert = require("node:assert/strict");
+          const expected = process.env.PLUGIN_VERSION;
+          const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+          const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+          assert.equal(pkg.version, expected);
+          assert.equal(manifest.version, expected);
+          assert.equal(manifest.uuid, "fd831d0e-45e9-47eb-ba11-764fc6abfe6f");
+          assert.equal(manifest.updateUrl, "https://api.github.com/repos/koosq/Breeze-plugin-ehentai-checkin/releases/latest");
+          assert.equal("npmName" in manifest, false);
+          const bundle = fs.readFileSync(`dist/${process.env.PLUGIN_BUNDLE}`, "utf8");
+          assert.match(bundle, /runCheckInNow/);
+          console.log(`Verified version ${expected} and all three release artifacts.`);
+          NODE
+
+      - name: Commit version update
+        id: release_commit
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add manifest.json src/domain/constants.ts package.json
           git commit -m "chore: bump plugin version to ${{ steps.version.outputs.plugin_version }}"
           git push origin HEAD:${{ github.ref_name }}
-
-      - name: Ensure release assets exist
-        run: |
-          test -f dist/breeze-plugin-ehentai.bundle.cjs
-          test -f dist/breeze-plugin-ehentai.bundle.cjs.br
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
         uses: ncipollo/release-action@v1
         with:
           tag: ${{ steps.version.outputs.release_tag }}
           name: ${{ steps.version.outputs.release_tag }}
-          body: 自动更新
-          artifacts: dist/breeze-plugin-ehentai.bundle.cjs,dist/breeze-plugin-ehentai.bundle.cjs.br
+          commit: ${{ steps.release_commit.outputs.commit_sha }}
+          body: |
+            Breeze 插件 ${{ steps.version.outputs.plugin_version }} 自动发布。
+
+            - 已通过类型检查、测试与构建
+            - 安装包：breeze-plugin-ehentai-checkin.bundle.cjs
+            - 同时附带 Brotli 压缩包与 manifest.json
+          artifacts: dist/breeze-plugin-ehentai-checkin.bundle.cjs,dist/breeze-plugin-ehentai-checkin.bundle.cjs.br,manifest.json
           token: ${{ secrets.GITHUB_TOKEN }}
           allowUpdates: true
           replacesArtifacts: true
-
-      - name: Publish to npm
-        run: npm publish --ignore-scripts
